@@ -74,12 +74,22 @@ class ReferenceCreate(BaseModel):
 
 
 class AnalysisResponse(BaseModel):
+    technical_field_comparison: str = ""
+    technical_problem_comparison: str = ""
+    technical_solution_comparison: str = ""
+    innovation_feature_comparison: str = ""
+    closest_prior_art: str = ""
+    distinguishing_features: list[str] = Field(default_factory=list)
+    technical_teaching_judgment: str = ""
     novelty_result: str
     novelty_reason: str
+    novelty_rule_basis: str = ""
     inventiveness_result: str
     inventiveness_reason: str
+    inventiveness_rule_basis: str = ""
     practicality_result: str
     practicality_reason: str
+    practicality_rule_basis: str = ""
     overall_risk_level: str
     application_recommendation: str
     strategy_suggestion: str

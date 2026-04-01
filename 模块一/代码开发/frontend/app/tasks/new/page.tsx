@@ -37,7 +37,7 @@ export default function NewTaskPage() {
         <span className="badge">步骤 1</span>
         <h1>新建分析任务</h1>
         <p className="muted">
-          请先手动填写任务名称、发明名称和技术领域，再进入任务页上传源文件。系统不再自动回填这些信息。
+          请先手动填写任务名称、发明名称和技术领域，再进入任务页上传源文件。系统不会自动覆盖这些信息。
         </p>
         <label className="stack">
           <strong>任务名称</strong>
@@ -45,7 +45,7 @@ export default function NewTaskPage() {
             className="input"
             value={taskName}
             onChange={(event) => setTaskName(event.target.value)}
-            placeholder="例如：短临降水模型-分析任务"
+            placeholder="例如：短临降水模型分析任务"
             required
           />
         </label>

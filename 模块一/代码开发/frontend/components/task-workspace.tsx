@@ -24,14 +24,15 @@ type KeywordBucket = {
   review: string[];
 };
 
-const EFFECT_HINTS = ["精度", "参数", "周期", "鲁棒", "泛化", "收敛", "性能", "准确率"];
-const MECHANISM_HINTS = ["注意力", "机制", "权重", "模块", "编码器", "解码器", "LoRA", "dropout", "量化"];
-const CORE_HINTS = ["Transformer", "多模态", "跨模态", "训练", "联合训练", "低秩", "对齐"];
+const INNOVATION_HINTS = ["模型", "网络", "分析", "算法", "LSTM", "BNN", "GNSS", "北斗", "降水", "预报"];
+const SYNONYM_HINTS = ["近义", "同义", "替代", "相关", "对应", "对齐"];
+const EFFECT_HINTS = ["精度", "准确", "稳定", "效率", "鲁棒", "参数", "周期", "性能"];
 
 export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
   const [task, setTask] = useState(initialTask);
-  const [loading, setLoading] = useState<string>("");
+  const [loading, setLoading] = useState("");
   const [error, setError] = useState("");
+  const [copyMessage, setCopyMessage] = useState("");
   const [configDraft, setConfigDraft] = useState(() => ({
     keywords: (initialTask.search_config?.keywords ?? []).join("\n"),
     synonyms: (initialTask.search_config?.synonyms ?? []).join("\n"),
@@ -79,6 +80,7 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
     try {
       setLoading(key);
       setError("");
+      setCopyMessage("");
       const result = await action();
       if (!options?.skipRefresh) {
         try {
@@ -95,46 +97,6 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
       setError(actionError instanceof Error ? actionError.message : "操作失败");
     } finally {
       setLoading("");
-    }
-  }
-
-  async function handleSourceUpload(file: File | undefined) {
-    if (!file) return;
-    await withAction("upload-source", async () => {
-      await uploadDocument(task.id, file);
-    });
-  }
-
-  async function handleBatchUpload(
-    files: FileList | null,
-    documentRole: "semantic_result" | "comparison",
-  ) {
-    if (!files || files.length === 0) return;
-    await withAction(`upload-${documentRole}`, async () => {
-      await uploadDocumentsBatch(task.id, Array.from(files), documentRole);
-    });
-  }
-
-  async function handleParse() {
-    const result = await withAction(
-      "parse",
-      async () => parseTask(task.id),
-      {
-        skipRefresh: true,
-        refreshErrorMessage: "解析已完成，但刷新任务详情失败，请手动刷新页面。",
-      },
-    );
-    if (result) {
-      setTask((prev) => ({
-        ...prev,
-        status: "parsed",
-        parse_result: result,
-      }));
-      try {
-        await refreshTask();
-      } catch {
-        setError("解析已完成，但刷新任务详情失败，请手动刷新页面。");
-      }
     }
   }
 
@@ -156,7 +118,7 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
       (acc, item) => {
         const normalized = item.toLowerCase();
         const matched = hints.some((hint) => normalized.includes(hint.toLowerCase()));
-        if (matched || (item.length >= 3 && item.length <= 10)) {
+        if (matched || (item.length >= 2 && item.length <= 14)) {
           acc.keep.push(item);
         } else {
           acc.review.push(item);
@@ -195,8 +157,42 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
               </button>
             ))
           ) : (
-            <span className="muted">当前未识别到可用内容，可在下方手动补充。</span>
+            <span className="muted">当前还没有内容，可以在下方文本框手动补充。</span>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  function renderBucket(title: string, bucket: KeywordBucket, emptyText: string) {
+    return (
+      <div className="card stack" style={{ padding: 16 }}>
+        <strong>{title}</strong>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="muted">建议保留</span>
+          <div className="tag-group">
+            {bucket.keep.length > 0 ? (
+              bucket.keep.map((item) => (
+                <span key={`${title}-keep-${item}`} className="tag-chip static">
+                  {item}
+                </span>
+              ))
+            ) : (
+              <span className="muted">{emptyText}</span>
+            )}
+          </div>
+          <span className="muted">建议复核</span>
+          <div className="tag-group">
+            {bucket.review.length > 0 ? (
+              bucket.review.map((item) => (
+                <span key={`${title}-review-${item}`} className="tag-chip effect static">
+                  {item}
+                </span>
+              ))
+            ) : (
+              <span className="muted">当前没有需要额外复核的词。</span>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -243,6 +239,35 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
     );
   }
 
+  async function handleSourceUpload(file: File | undefined) {
+    if (!file) return;
+    await withAction("upload-source", async () => {
+      await uploadDocument(task.id, file);
+    });
+  }
+
+  async function handleBatchUpload(files: FileList | null, documentRole: "semantic_result" | "comparison") {
+    if (!files || files.length === 0) return;
+    await withAction(`upload-${documentRole}`, async () => {
+      await uploadDocumentsBatch(task.id, Array.from(files), documentRole);
+    });
+  }
+
+  async function handleParse() {
+    const result = await withAction("parse", async () => parseTask(task.id), {
+      skipRefresh: true,
+      refreshErrorMessage: "解析已完成，但刷新任务详情失败，请手动刷新页面。",
+    });
+    if (result) {
+      setTask((prev) => ({ ...prev, status: "parsed", parse_result: result }));
+      try {
+        await refreshTask();
+      } catch {
+        setError("解析已完成，但刷新任务详情失败，请手动刷新页面。");
+      }
+    }
+  }
+
   async function copySemanticSearchMaterial() {
     if (!task.parse_result) return;
     const content = [
@@ -254,369 +279,336 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
     ].join("\n");
     try {
       await navigator.clipboard.writeText(content);
+      setCopyMessage("已复制，可粘贴到外部平台做语义检索。");
       setError("");
     } catch {
       setError("复制失败，请手动复制步骤 2 的内容。");
     }
   }
 
-  const keywordItems = splitLines(configDraft.keywords);
+  async function handleGenerateKeywords() {
+    const result = await withAction("search-config", async () => generateSearchConfig(task.id), {
+      skipRefresh: true,
+    });
+    if (result) {
+      setTask((prev) => ({ ...prev, search_config: result }));
+      setConfigDraft({
+        keywords: (result.keywords ?? []).join("\n"),
+        synonyms: (result.synonyms ?? []).join("\n"),
+        effectKeywords: (result.effect_keywords ?? []).join("\n"),
+        searchExpression: result.search_expression ?? "",
+        ipcCodes: (result.ipc_codes ?? []).join("\n"),
+        cpcCodes: (result.cpc_codes ?? []).join("\n"),
+        resultLimit: String(result.result_limit ?? 10),
+      });
+      try {
+        await refreshTask();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  async function handleSaveSearchConfig() {
+    await withAction("save-search-config", async () => {
+      await updateSearchConfig(task.id, {
+        keywords: splitLines(configDraft.keywords),
+        synonyms: splitLines(configDraft.synonyms),
+        effect_keywords: splitLines(configDraft.effectKeywords),
+        search_expression: configDraft.searchExpression.trim(),
+        ipc_codes: splitLines(configDraft.ipcCodes),
+        cpc_codes: splitLines(configDraft.cpcCodes),
+        result_limit: Math.max(1, Number(configDraft.resultLimit || "10") || 10),
+      });
+    });
+  }
+
+  async function handleAnalyze() {
+    const result = await withAction("analyze", async () => analyzeTask(task.id), {
+      skipRefresh: true,
+      refreshErrorMessage: "对比分析已完成，但刷新任务详情失败，请手动刷新页面。",
+    });
+    if (result) {
+      setTask((prev) => ({ ...prev, status: "analyzed", analysis: result }));
+      try {
+        await refreshTask();
+      } catch {
+        setError("对比分析已完成，但刷新任务详情失败，请手动刷新页面。");
+      }
+    }
+  }
+
+  async function handleGenerateReport() {
+    const result = await withAction("report", async () => generateReport(task.id), {
+      skipRefresh: true,
+      refreshErrorMessage: "报告已生成，但刷新任务详情失败，请手动刷新页面。",
+    });
+    if (result) {
+      setTask((prev) => ({ ...prev, status: "reported", report: result }));
+      try {
+        await refreshTask();
+      } catch {
+        setError("报告已生成，但刷新任务详情失败，请手动刷新页面。");
+      }
+    }
+  }
+
+  async function handleExport(format: "md" | "txt" | "docx" | "pdf") {
+    try {
+      setLoading(`export-${format}`);
+      setError("");
+      const { blob, filename } = await exportReport(task.id, format);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : "导出失败");
+    } finally {
+      setLoading("");
+    }
+  }
+
+  const innovationItems = splitLines(configDraft.keywords);
   const synonymItems = splitLines(configDraft.synonyms);
   const effectItems = splitLines(configDraft.effectKeywords);
-  const coreKeywordBucket = bucketKeywords(keywordItems, CORE_HINTS);
-  const mechanismBucket = bucketKeywords(synonymItems, MECHANISM_HINTS);
+  const innovationBucket = bucketKeywords(innovationItems, INNOVATION_HINTS);
+  const synonymBucket = bucketKeywords(synonymItems, SYNONYM_HINTS);
   const effectBucket = bucketKeywords(effectItems, EFFECT_HINTS);
 
   return (
     <main className="container stack">
-      <section className="card stack">
-        <div
-          className="row"
-          style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}
-        >
-          <div className="stack" style={{ gap: 6, flex: "1 1 420px", minWidth: 320 }}>
-            <span className="badge">{task.status}</span>
-            <h1 style={{ margin: 0 }}>{task.invention_title}</h1>
-            <p className="muted" style={{ margin: 0 }}>
-              {task.task_name}
-            </p>
-            {task.tech_field ? (
-              <p className="muted" style={{ margin: 0 }}>
-                ?????{task.tech_field}
-              </p>
-            ) : null}
+      <header className="card stack">
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 24 }}>
+          <div className="stack" style={{ flex: 1 }}>
+            <span className="badge">{task.status || "draft"}</span>
+            <h1>{task.invention_title || "未填写发明名称"}</h1>
+            <p className="muted">任务名称：{task.task_name || "未填写"}</p>
+            <p className="muted">技术领域：{task.tech_field || "未填写"}</p>
           </div>
-          <div className="card" style={{ width: 320, maxWidth: "100%", padding: 16, flex: "0 0 320px" }}>
-            <strong>????????</strong>
-            <ol style={{ margin: "10px 0 0", paddingLeft: 18 }}>
-              <li>AI?????????????</li>
-              <li>????????????????10?</li>
-              <li>????????????AI??????IPC</li>
-              <li>??????????????????10?</li>
-              <li>?????????AI??????</li>
-            </ol>
+          <div className="card stack" style={{ width: 360, padding: 16 }}>
+            <strong>当前人工协同流程</strong>
+            <p className="muted">1. AI整理核心技术内容及技术效果</p>
+            <p className="muted">2. 你手动到外部平台做语义检索并下载专利</p>
+            <p className="muted">3. 上传语义检索结果，AI提取步骤 4 的检索信息</p>
+            <p className="muted">4. 你用最终检索组合继续找对比文件</p>
+            <p className="muted">5. AI做对比分析并生成专利性分析报告</p>
           </div>
         </div>
-        {error ? <p style={{ color: "#b91c1c", margin: 0 }}>{error}</p> : null}
-      </section>
+        {error ? <p style={{ color: "#b91c1c" }}>{error}</p> : null}
+        {copyMessage ? <p style={{ color: "#0f766e" }}>{copyMessage}</p> : null}
+      </header>
 
-      <section className="grid grid-2">
-        <div className="card stack">
-          <h2>步骤 1：上传源文件并解析</h2>
-          <p className="muted">先上传技术交底书或技术说明文档，系统只把它们视为源文件。</p>
-          <input
-            className="input"
-            type="file"
-            onChange={(event) => handleSourceUpload(event.target.files?.[0])}
-            disabled={loading === "upload-source"}
-          />
-          <button
-            className="button secondary"
-            onClick={handleParse}
-            disabled={loading !== "" || sourceDocs.length === 0}
-          >
+      <section className="card stack">
+        <h2>步骤 1：上传源文件</h2>
+        <p className="muted">请上传技术交底书或源文件。系统会先提取原始文本，再用于后续解析。</p>
+        <div className="row">
+          <input type="file" accept=".doc,.docx,.pdf,.md,.txt" onChange={(event) => handleSourceUpload(event.target.files?.[0])} />
+          <button className="button" type="button" onClick={handleParse} disabled={loading === "parse" || sourceDocs.length === 0}>
             {loading === "parse" ? "解析中..." : "解析源文件"}
           </button>
-          {renderDocumentList("源文件", sourceDocs, "当前还没有上传源文件。")}
         </div>
-
-        <div className="card stack">
-          <h2>步骤 2：AI整理结果</h2>
-          {task.parse_result ? (
-            <>
-              <div className="row">
-                <button className="button secondary" onClick={copySemanticSearchMaterial}>
-                  复制给语义检索平台
-                </button>
-              </div>
-              <strong>核心技术内容</strong>
-              <div className="stack">
-                {task.parse_result.core_technical_content.map((item) => (
-                  <span className="badge" key={item}>
-                    {item}
-                  </span>
-                ))}
-              </div>
-              <strong>技术效果</strong>
-              <ul>
-                {task.parse_result.technical_effects.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="muted">尚未生成解析结果。</p>
-          )}
-        </div>
+        <p className="muted">当前已上传 {sourceDocs.length} 篇源文件。</p>
+        {renderDocumentList("源文件", sourceDocs, "暂未上传源文件。")}
       </section>
 
-      <section className="grid grid-2">
-        <div className="card stack">
-          <h2>步骤 3：上传语义检索结果文件夹</h2>
-          <p className="muted">
-            请先手动将步骤 2 的内容复制到外部检索平台进行语义检索，下载最相关的 10 篇专利后，批量上传到这里。
-          </p>
-          <input
-            className="input"
-            type="file"
-            multiple
-            onChange={(event) => handleBatchUpload(event.target.files, "semantic_result")}
-            disabled={loading === "upload-semantic_result"}
-          />
-          <p className="muted" style={{ margin: 0 }}>
-            当前已上传 {semanticDocs.length} / 10 篇语义检索结果文档。
-          </p>
-          <button
-            className="button"
-            onClick={() => withAction("config", async () => generateSearchConfig(task.id))}
-            disabled={loading !== "" || !task.parse_result || semanticDocs.length < 10}
-          >
-            {loading === "config" ? "提取中..." : "AI提取关键词与IPC分类"}
+      <section className="card stack">
+        <h2>步骤 2：AI整理核心技术内容及技术效果</h2>
+        <div className="row">
+          <button className="button" type="button" onClick={copySemanticSearchMaterial} disabled={!task.parse_result}>
+            复制步骤 2 内容
           </button>
-          {renderDocumentList("语义检索结果文档", semanticDocs, "当前还没有上传语义检索结果文档。")}
         </div>
-
-        <div className="card stack">
-          <h2>步骤 4：关键词与分类结果</h2>
-          {task.search_config ? (
-            <>
-              <div className="grid grid-2">
-                <div className="card stack" style={{ padding: 16 }}>
-                  <strong>核心创新点关键词</strong>
-                  <div className="tag-group">
-                    {coreKeywordBucket.keep.length > 0 ? (
-                      coreKeywordBucket.keep.map((item) => (
-                        <span key={item} className="tag-chip recommend">
-                          建议保留: {item}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="muted">当前未识别到建议保留的核心关键词，可在下方手动补充。</span>
-                    )}
-                  </div>
-                </div>
-                <div className="card stack" style={{ padding: 16 }}>
-                  <strong>同义词 / 近义词</strong>
-                  <div className="tag-group">
-                    {mechanismBucket.keep.length > 0 ? (
-                      mechanismBucket.keep.map((item) => (
-                        <span key={item} className="tag-chip recommend">
-                          建议保留: {item}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="muted">当前未识别到可用近义词，将优先使用核心关键词。</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="card stack" style={{ padding: 16 }}>
-                <strong>技术效果关键词</strong>
-                <div className="tag-group">
-                  {effectBucket.keep.length > 0 ? (
-                    effectBucket.keep.map((item) => (
-                      <span key={item} className="tag-chip effect recommend">
-                        建议保留: {item}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="muted">当前未识别到可用效果词，可手动补充。</span>
-                  )}
-                </div>
-              </div>
-
-              {renderTags("核心创新点关键词", configDraft.keywords, (item) =>
-                setConfigDraft((prev) => ({ ...prev, keywords: removeLine(prev.keywords, item) })),
+        {task.parse_result ? (
+          <>
+            <div className="card stack" style={{ padding: 16 }}>
+              <strong>核心技术内容</strong>
+              {task.parse_result.core_technical_content.length > 0 ? (
+                <ul>{task.parse_result.core_technical_content.map((item) => <li key={item}>{item}</li>)}</ul>
+              ) : (
+                <p className="muted">暂无内容。</p>
               )}
-              <label className="stack">
-                <textarea
-                  className="textarea"
-                  value={configDraft.keywords}
-                  onChange={(event) =>
-                    setConfigDraft((prev) => ({ ...prev, keywords: event.target.value }))
-                  }
-                />
-              </label>
-              {renderTags("同义词 / 近义词", configDraft.synonyms, (item) =>
-                setConfigDraft((prev) => ({ ...prev, synonyms: removeLine(prev.synonyms, item) })),
+            </div>
+            <div className="card stack" style={{ padding: 16 }}>
+              <strong>技术效果</strong>
+              {task.parse_result.technical_effects.length > 0 ? (
+                <ul>{task.parse_result.technical_effects.map((item) => <li key={item}>{item}</li>)}</ul>
+              ) : (
+                <p className="muted">暂无内容。</p>
               )}
-              <label className="stack">
-                <textarea
-                  className="textarea"
-                  value={configDraft.synonyms}
-                  onChange={(event) =>
-                    setConfigDraft((prev) => ({ ...prev, synonyms: event.target.value }))
-                  }
-                />
-              </label>
-              {renderTags(
-                "技术效果关键词",
-                configDraft.effectKeywords,
-                (item) =>
-                  setConfigDraft((prev) => ({
-                    ...prev,
-                    effectKeywords: removeLine(prev.effectKeywords, item),
-                  })),
-                "effect",
-              )}
-              <label className="stack">
-                <textarea
-                  className="textarea"
-                  value={configDraft.effectKeywords}
-                  onChange={(event) =>
-                    setConfigDraft((prev) => ({ ...prev, effectKeywords: event.target.value }))
-                  }
-                />
-              </label>
-              <label className="stack">
-                <strong>组合检索表达式</strong>
-                <textarea
-                  className="textarea"
-                  value={configDraft.searchExpression}
-                  onChange={(event) =>
-                    setConfigDraft((prev) => ({ ...prev, searchExpression: event.target.value }))
-                  }
-                />
-              </label>
-              <div className="grid grid-2">
-                <label className="stack">
-                  <strong>IPC 分类号</strong>
-                  <textarea
-                    className="textarea"
-                    value={configDraft.ipcCodes}
-                    onChange={(event) =>
-                      setConfigDraft((prev) => ({ ...prev, ipcCodes: event.target.value }))
-                    }
-                  />
-                </label>
-                <label className="stack">
-                  <strong>CPC 分类号</strong>
-                  <textarea
-                    className="textarea"
-                    value={configDraft.cpcCodes}
-                    onChange={(event) =>
-                      setConfigDraft((prev) => ({ ...prev, cpcCodes: event.target.value }))
-                    }
-                  />
-                </label>
-              </div>
-              <button
-                className="button secondary"
-                onClick={() =>
-                  withAction("save-config", async () =>
-                    updateSearchConfig(task.id, {
-                      keywords: splitLines(configDraft.keywords),
-                      synonyms: splitLines(configDraft.synonyms),
-                      effect_keywords: splitLines(configDraft.effectKeywords),
-                      search_expression: configDraft.searchExpression.trim(),
-                      ipc_codes: splitLines(configDraft.ipcCodes),
-                      cpc_codes: splitLines(configDraft.cpcCodes),
-                      result_limit: Number(configDraft.resultLimit) || 10,
-                    }),
-                  )
-                }
-                disabled={loading !== ""}
-              >
-                {loading === "save-config" ? "保存中..." : "保存关键词结果"}
-              </button>
-            </>
-          ) : (
-            <p className="muted">尚未生成关键词、技术效果关键词与 IPC 分类。</p>
-          )}
-        </div>
+            </div>
+          </>
+        ) : (
+          <p className="muted">请先完成源文件解析。</p>
+        )}
       </section>
 
-      <section className="grid grid-2">
-        <div className="card stack">
-          <h2>步骤 5：上传待对比文件夹</h2>
-          <p className="muted">
-            请根据上一步的核心创新点关键词、技术效果关键词、同义词/近义词，手动继续检索相关专利，下载 10 篇后批量上传到这里。
-          </p>
-          <input
-            className="input"
-            type="file"
-            multiple
-            onChange={(event) => handleBatchUpload(event.target.files, "comparison")}
-            disabled={loading === "upload-comparison"}
-          />
-          <p className="muted" style={{ margin: 0 }}>
-            当前已上传 {comparisonDocs.length} / 10 篇待对比文件。
-          </p>
-          {renderDocumentList("待对比文件", comparisonDocs, "当前还没有上传待对比文件。")}
+      <section className="card stack">
+        <h2>步骤 3：上传语义检索结果文件</h2>
+        <p className="muted">请将语义检索下载的专利文件上传到这里。上传 1 篇即可继续，建议 3-10 篇提高质量。</p>
+        <input type="file" accept=".doc,.docx,.pdf,.md,.txt" multiple onChange={(event) => handleBatchUpload(event.target.files, "semantic_result")} />
+        <p className="muted">当前已上传 {semanticDocs.length} 篇语义检索结果文档。</p>
+        {renderDocumentList("语义检索结果文档", semanticDocs, "暂未上传语义检索结果文档。")}
+      </section>
+
+      <section className="card stack">
+        <h2>步骤 4：生成检索信息</h2>
+        <p className="muted">这一步只保留你真正要拿去外部平台检索的结果：核心创新点关键词、技术效果关键词、关键词同义词/近义词组合、IPC 分类号，以及最终检索组合。</p>
+        <div className="row">
+          <button className="button" type="button" onClick={handleGenerateKeywords} disabled={semanticDocs.length < 1 || loading === "search-config"}>
+            {loading === "search-config" ? "生成中..." : "AI提取关键词与分类号"}
+          </button>
+          <button className="button secondary" type="button" onClick={handleSaveSearchConfig} disabled={!task.search_config || loading === "save-search-config"}>
+            {loading === "save-search-config" ? "保存中..." : "保存关键词结果"}
+          </button>
         </div>
 
-        <div className="card stack">
-          <h2>步骤 6：AI对比分析</h2>
-          <button
-            className="button"
-            onClick={() => withAction("analyze", async () => analyzeTask(task.id))}
-            disabled={loading !== "" || comparisonDocs.length < 10 || !task.parse_result}
-          >
+        <div className="grid grid-3">
+          {renderBucket("核心创新点关键词", innovationBucket, "当前未识别到建议保留词，可在下方手动调整。")}
+          {renderBucket("同义词 / 近义词", synonymBucket, "当前未识别到建议保留词。")}
+          {renderBucket("技术效果关键词", effectBucket, "当前未识别到建议保留词。")}
+        </div>
+
+        {renderTags("核心创新点关键词", configDraft.keywords, (item) =>
+          setConfigDraft((prev) => ({ ...prev, keywords: removeLine(prev.keywords, item) })),
+        )}
+        <textarea className="textarea" rows={6} value={configDraft.keywords} onChange={(event) => setConfigDraft((prev) => ({ ...prev, keywords: event.target.value }))} />
+
+        {renderTags("关键词的同义词 / 近义词组合", configDraft.synonyms, (item) =>
+          setConfigDraft((prev) => ({ ...prev, synonyms: removeLine(prev.synonyms, item) })),
+        )}
+        <textarea className="textarea" rows={5} value={configDraft.synonyms} onChange={(event) => setConfigDraft((prev) => ({ ...prev, synonyms: event.target.value }))} />
+
+        {renderTags("技术效果关键词", configDraft.effectKeywords, (item) =>
+          setConfigDraft((prev) => ({ ...prev, effectKeywords: removeLine(prev.effectKeywords, item) }))
+        , "effect")}
+        <textarea className="textarea" rows={5} value={configDraft.effectKeywords} onChange={(event) => setConfigDraft((prev) => ({ ...prev, effectKeywords: event.target.value }))} />
+
+        <label className="stack">
+          <strong>IPC 分类号</strong>
+          <textarea className="textarea" rows={5} value={configDraft.ipcCodes} onChange={(event) => setConfigDraft((prev) => ({ ...prev, ipcCodes: event.target.value }))} />
+        </label>
+
+        <label className="stack">
+          <strong>最终检索组合</strong>
+          <textarea className="textarea" rows={4} value={configDraft.searchExpression} onChange={(event) => setConfigDraft((prev) => ({ ...prev, searchExpression: event.target.value }))} />
+        </label>
+      </section>
+
+      <section className="card stack">
+        <h2>步骤 5：上传待对比文件</h2>
+        <p className="muted">请根据步骤 4 的最终检索组合继续检索并上传待对比文件。上传 1 篇即可开始对比，建议 3-10 篇提高分析质量。</p>
+        <input type="file" accept=".doc,.docx,.pdf,.md,.txt" multiple onChange={(event) => handleBatchUpload(event.target.files, "comparison")} />
+        <p className="muted">当前已上传 {comparisonDocs.length} 篇待对比文件。</p>
+        {renderDocumentList("待对比文件", comparisonDocs, "暂未上传待对比文件。")}
+      </section>
+
+      <section className="card stack">
+        <h2>步骤 6：AI对比分析</h2>
+        <div className="row">
+          <button className="button" type="button" onClick={handleAnalyze} disabled={comparisonDocs.length < 1 || loading === "analyze"}>
             {loading === "analyze" ? "分析中..." : "开始对比源文件与待对比文件"}
           </button>
-          {task.analysis ? (
-            <ul>
-              <li>新颖性：{task.analysis.novelty_result}</li>
-              <li>新颖性说明：{task.analysis.novelty_reason}</li>
-              <li>创造性：{task.analysis.inventiveness_result}</li>
-              <li>创造性说明：{task.analysis.inventiveness_reason}</li>
-              <li>实用性：{task.analysis.practicality_result}</li>
-              <li>实用性说明：{task.analysis.practicality_reason}</li>
-              <li>综合风险：{task.analysis.overall_risk_level}</li>
-              <li>申请建议：{task.analysis.application_recommendation}</li>
-              <li>策略建议：{task.analysis.strategy_suggestion}</li>
-            </ul>
-          ) : (
-            <p className="muted">尚未生成对比分析结果。</p>
-          )}
         </div>
+
+        {task.analysis ? (
+          <div className="stack">
+            <div className="card stack" style={{ padding: 16 }}>
+              <strong>1. 技术领域与技术问题对比</strong>
+              <p>{task.analysis.technical_field_comparison || "暂无内容。"}</p>
+              <p>{task.analysis.technical_problem_comparison || "暂无内容。"}</p>
+            </div>
+            <div className="card stack" style={{ padding: 16 }}>
+              <strong>2. 技术方案整体对比</strong>
+              <p>{task.analysis.technical_solution_comparison || "暂无内容。"}</p>
+            </div>
+            <div className="card stack" style={{ padding: 16 }}>
+              <strong>3. 创新点与技术特征对比</strong>
+              <p>{task.analysis.innovation_feature_comparison || "暂无内容。"}</p>
+              <strong>区别技术特征</strong>
+              {task.analysis.distinguishing_features.length > 0 ? (
+                <ul>{task.analysis.distinguishing_features.map((item) => <li key={item}>{item}</li>)}</ul>
+              ) : (
+                <p className="muted">暂无内容。</p>
+              )}
+              <strong>最接近的现有技术</strong>
+              <p>{task.analysis.closest_prior_art || "暂无内容。"}</p>
+              <strong>技术启示判断</strong>
+              <p>{task.analysis.technical_teaching_judgment || "暂无内容。"}</p>
+            </div>
+            <div className="grid grid-3">
+              <div className="card stack" style={{ padding: 16 }}>
+                <strong>4. 新颖性</strong>
+                <p>结论：{task.analysis.novelty_result || "暂无内容。"}</p>
+                <p>{task.analysis.novelty_reason || "暂无内容。"}</p>
+                <p className="muted">判断依据：{task.analysis.novelty_rule_basis || "暂无内容。"}</p>
+              </div>
+              <div className="card stack" style={{ padding: 16 }}>
+                <strong>5. 创造性</strong>
+                <p>结论：{task.analysis.inventiveness_result || "暂无内容。"}</p>
+                <p>{task.analysis.inventiveness_reason || "暂无内容。"}</p>
+                <p className="muted">判断依据：{task.analysis.inventiveness_rule_basis || "暂无内容。"}</p>
+              </div>
+              <div className="card stack" style={{ padding: 16 }}>
+                <strong>6. 实用性</strong>
+                <p>结论：{task.analysis.practicality_result || "暂无内容。"}</p>
+                <p>{task.analysis.practicality_reason || "暂无内容。"}</p>
+                <p className="muted">判断依据：{task.analysis.practicality_rule_basis || "暂无内容。"}</p>
+              </div>
+            </div>
+            <div className="card stack" style={{ padding: 16 }}>
+              <strong>7. 综合建议</strong>
+              <p>整体风险等级：{task.analysis.overall_risk_level || "暂无内容。"}</p>
+              <p>申请建议：{task.analysis.application_recommendation || "暂无内容。"}</p>
+              <p>策略建议：{task.analysis.strategy_suggestion || "暂无内容。"}</p>
+            </div>
+          </div>
+        ) : (
+          <p className="muted">尚未生成对比分析结果。</p>
+        )}
       </section>
 
       <section className="card stack">
         <h2>步骤 7：报告输出</h2>
         <div className="row">
-          <button
-            className="button"
-            onClick={() => withAction("report", async () => generateReport(task.id))}
-            disabled={loading !== "" || !task.analysis}
-          >
-            {loading === "report" ? "生成中..." : "生成分析报告"}
+          <button className="button" type="button" onClick={handleGenerateReport} disabled={!task.analysis || loading === "report"}>
+            {loading === "report" ? "生成中..." : "生成《专利性分析报告》"}
           </button>
-          <button
-            className="button secondary"
-            onClick={() => exportReport(task.id, "md")}
-            disabled={loading !== "" || !task.report}
-          >
+          <button className="button secondary" type="button" onClick={() => handleExport("md")} disabled={!task.report || loading === "export-md"}>
             导出 Markdown
           </button>
-          <button
-            className="button secondary"
-            onClick={() => exportReport(task.id, "docx")}
-            disabled={loading !== "" || !task.report}
-          >
+          <button className="button secondary" type="button" onClick={() => handleExport("txt")} disabled={!task.report || loading === "export-txt"}>
+            导出 TXT
+          </button>
+          <button className="button secondary" type="button" onClick={() => handleExport("docx")} disabled={!task.report || loading === "export-docx"}>
             导出 DOCX
           </button>
-          <button
-            className="button secondary"
-            onClick={() => exportReport(task.id, "pdf")}
-            disabled={loading !== "" || !task.report}
-          >
+          <button className="button secondary" type="button" onClick={() => handleExport("pdf")} disabled={!task.report || loading === "export-pdf"}>
             导出 PDF
           </button>
         </div>
         {task.report ? (
-          <pre
-            style={{
-              whiteSpace: "pre-wrap",
-              background: "#f8fafc",
-              borderRadius: 12,
-              padding: 12,
-              border: "1px solid #e5e7eb",
-              margin: 0,
-            }}
-          >
-            {task.report.report_markdown}
-          </pre>
+          <div className="card stack" style={{ padding: 16 }}>
+            <strong>{task.report.report_title}</strong>
+            <pre
+              style={{
+                whiteSpace: "pre-wrap",
+                background: "#f8fafc",
+                borderRadius: 12,
+                padding: 12,
+                border: "1px solid #e5e7eb",
+                maxHeight: 420,
+                overflow: "auto",
+                margin: 0,
+              }}
+            >
+              {task.report.report_markdown}
+            </pre>
+          </div>
         ) : (
           <p className="muted">尚未生成报告。</p>
         )}

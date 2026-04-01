@@ -29,12 +29,94 @@ function toStringArray(value: unknown): string[] {
   }
   if (typeof value === "string") {
     return value
-      .split(/\r?\n|[；;、]/)
+      .split(/\r?\n|[，、；;,]/)
       .map((item) => item.trim())
       .filter(Boolean);
   }
   return [];
 }
+
+export type TaskListItem = {
+  id: string;
+  task_name: string;
+  invention_title: string;
+  status: string;
+  created_at: string;
+  documents_count: number;
+  references_count: number;
+};
+
+export type TaskDetail = {
+  id: string;
+  task_name: string;
+  invention_title: string;
+  tech_field?: string;
+  status: string;
+  documents?: Array<{
+    id: string;
+    document_role?: string;
+    file_name: string;
+    file_type?: string;
+    raw_text?: string;
+  }>;
+  parse_result?: {
+    tech_summary: string;
+    core_technical_content: string[];
+    technical_effects: string[];
+    body_content_segments: string[];
+    other_content_segments: string[];
+    risk_notes: string[];
+  } | null;
+  search_config?: {
+    keywords: string[];
+    synonyms: string[];
+    effect_keywords: string[];
+    search_expression: string;
+    ipc_codes: string[];
+    cpc_codes: string[];
+    result_limit: number;
+  } | null;
+  search_results?: Array<{
+    id: string;
+    title: string;
+    publication_no: string;
+    applicant: string;
+    abstract: string;
+    similarity_score: number;
+    matched_innovations: string[];
+  }>;
+  references?: Array<{
+    search_result_id: string;
+    reference_level: string;
+    selection_reason?: string;
+  }>;
+  analysis?: {
+    technical_field_comparison: string;
+    technical_problem_comparison: string;
+    technical_solution_comparison: string;
+    innovation_feature_comparison: string;
+    closest_prior_art: string;
+    distinguishing_features: string[];
+    technical_teaching_judgment: string;
+    novelty_result: string;
+    novelty_reason: string;
+    novelty_rule_basis: string;
+    inventiveness_result: string;
+    inventiveness_reason: string;
+    inventiveness_rule_basis: string;
+    practicality_result: string;
+    practicality_reason: string;
+    practicality_rule_basis: string;
+    overall_risk_level: string;
+    application_recommendation: string;
+    strategy_suggestion: string;
+  } | null;
+  report?: {
+    report_title: string;
+    report_markdown: string;
+    version: number;
+  } | null;
+};
 
 function normalizeTaskDetail(raw: any): TaskDetail {
   const parseResult = raw?.parse_result
@@ -101,12 +183,22 @@ function normalizeTaskDetail(raw: any): TaskDetail {
       : [],
     analysis: raw?.analysis
       ? {
+          technical_field_comparison: toStringValue(raw.analysis.technical_field_comparison),
+          technical_problem_comparison: toStringValue(raw.analysis.technical_problem_comparison),
+          technical_solution_comparison: toStringValue(raw.analysis.technical_solution_comparison),
+          innovation_feature_comparison: toStringValue(raw.analysis.innovation_feature_comparison),
+          closest_prior_art: toStringValue(raw.analysis.closest_prior_art),
+          distinguishing_features: toStringArray(raw.analysis.distinguishing_features),
+          technical_teaching_judgment: toStringValue(raw.analysis.technical_teaching_judgment),
           novelty_result: toStringValue(raw.analysis.novelty_result),
           novelty_reason: toStringValue(raw.analysis.novelty_reason),
+          novelty_rule_basis: toStringValue(raw.analysis.novelty_rule_basis),
           inventiveness_result: toStringValue(raw.analysis.inventiveness_result),
           inventiveness_reason: toStringValue(raw.analysis.inventiveness_reason),
+          inventiveness_rule_basis: toStringValue(raw.analysis.inventiveness_rule_basis),
           practicality_result: toStringValue(raw.analysis.practicality_result),
           practicality_reason: toStringValue(raw.analysis.practicality_reason),
+          practicality_rule_basis: toStringValue(raw.analysis.practicality_rule_basis),
           overall_risk_level: toStringValue(raw.analysis.overall_risk_level),
           application_recommendation: toStringValue(raw.analysis.application_recommendation),
           strategy_suggestion: toStringValue(raw.analysis.strategy_suggestion),
@@ -122,78 +214,6 @@ function normalizeTaskDetail(raw: any): TaskDetail {
   };
 }
 
-export type TaskListItem = {
-  id: string;
-  task_name: string;
-  invention_title: string;
-  status: string;
-  created_at: string;
-  documents_count: number;
-  references_count: number;
-};
-
-export type TaskDetail = {
-  id: string;
-  task_name: string;
-  invention_title: string;
-  tech_field?: string;
-  status: string;
-  documents?: Array<{
-    id: string;
-    document_role?: string;
-    file_name: string;
-    file_type?: string;
-    raw_text?: string;
-  }>;
-  parse_result?: {
-    tech_summary: string;
-    core_technical_content: string[];
-    technical_effects: string[];
-    body_content_segments: string[];
-    other_content_segments: string[];
-    risk_notes: string[];
-  } | null;
-  search_config?: {
-    keywords: string[];
-    synonyms: string[];
-    effect_keywords: string[];
-    search_expression: string;
-    ipc_codes: string[];
-    cpc_codes: string[];
-    result_limit: number;
-  } | null;
-  search_results?: Array<{
-    id: string;
-    title: string;
-    publication_no: string;
-    applicant: string;
-    abstract: string;
-    similarity_score: number;
-    matched_innovations: string[];
-  }>;
-  references?: Array<{
-    search_result_id: string;
-    reference_level: string;
-    selection_reason?: string;
-  }>;
-  analysis?: {
-    novelty_result: string;
-    novelty_reason: string;
-    inventiveness_result: string;
-    inventiveness_reason: string;
-    practicality_result: string;
-    practicality_reason: string;
-    overall_risk_level: string;
-    application_recommendation: string;
-    strategy_suggestion: string;
-  } | null;
-  report?: {
-    report_title: string;
-    report_markdown: string;
-    version: number;
-  } | null;
-};
-
 export async function createTask(payload?: {
   task_name?: string;
   invention_title?: string;
@@ -202,23 +222,18 @@ export async function createTask(payload?: {
   const response = await fetch(`${API_BASE}/tasks`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...(payload ?? {}),
-      application_type: "invention",
-      analysis_depth: "standard",
-      analysis_goal: "balanced",
-    }),
+    body: JSON.stringify(payload ?? {}),
   });
   if (!response.ok) {
-    throw new Error("创建任务失败");
+    throw new Error(await readErrorMessage(response, "创建任务失败"));
   }
-  return response.json();
+  return response.json() as Promise<{ task_id: string }>;
 }
 
 export async function listTasks(): Promise<TaskListItem[]> {
   const response = await fetch(`${API_BASE}/tasks`, { cache: "no-store" });
   if (!response.ok) {
-    throw new Error("获取任务列表失败");
+    throw new Error(await readErrorMessage(response, "获取任务列表失败"));
   }
   return response.json();
 }
@@ -228,28 +243,8 @@ export async function getTask(taskId: string): Promise<TaskDetail> {
   if (!response.ok) {
     throw new Error(await readErrorMessage(response, "获取任务失败"));
   }
-  const data = await response.json();
-  return normalizeTaskDetail(data);
-}
-
-export async function updateTaskMetadata(
-  taskId: string,
-  payload: {
-    task_name?: string;
-    invention_title?: string;
-    tech_field?: string;
-  },
-) {
-  const response = await fetch(`${API_BASE}/tasks/${taskId}/metadata`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw new Error("保存任务信息失败");
-  }
-  const data = await response.json();
-  return normalizeTaskDetail(data);
+  const raw = await response.json();
+  return normalizeTaskDetail(raw);
 }
 
 export async function uploadDocument(taskId: string, file: File) {
@@ -261,7 +256,7 @@ export async function uploadDocument(taskId: string, file: File) {
     body: formData,
   });
   if (!response.ok) {
-    throw new Error("上传文档失败");
+    throw new Error(await readErrorMessage(response, "上传源文件失败"));
   }
   return response.json();
 }
@@ -272,16 +267,14 @@ export async function uploadDocumentsBatch(
   documentRole: "semantic_result" | "comparison",
 ) {
   const formData = new FormData();
-  for (const file of files) {
-    formData.append("files", file);
-  }
+  files.forEach((file) => formData.append("files", file));
   formData.append("document_role", documentRole);
   const response = await fetch(`${API_BASE}/tasks/${taskId}/documents/batch`, {
     method: "POST",
     body: formData,
   });
   if (!response.ok) {
-    throw new Error("批量上传文档失败");
+    throw new Error(await readErrorMessage(response, "批量上传文件失败"));
   }
   return response.json();
 }
@@ -291,9 +284,9 @@ export async function parseTask(taskId: string) {
     method: "POST",
   });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, "解析技术方案失败"));
+    throw new Error(await readErrorMessage(response, "解析源文件失败"));
   }
-  return response.json();
+  return response.json() as Promise<TaskDetail["parse_result"]>;
 }
 
 export async function generateSearchConfig(taskId: string) {
@@ -301,9 +294,9 @@ export async function generateSearchConfig(taskId: string) {
     method: "POST",
   });
   if (!response.ok) {
-    throw new Error("生成检索配置失败");
+    throw new Error(await readErrorMessage(response, "生成关键词结果失败"));
   }
-  return response.json();
+  return response.json() as Promise<TaskDetail["search_config"]>;
 }
 
 export async function updateSearchConfig(
@@ -324,48 +317,9 @@ export async function updateSearchConfig(
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error("保存检索配置失败");
+    throw new Error(await readErrorMessage(response, "保存关键词结果失败"));
   }
-  return response.json();
-}
-
-export async function runSearch(taskId: string) {
-  const response = await fetch(`${API_BASE}/tasks/${taskId}/search`, {
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error("执行检索失败");
-  }
-  return response.json();
-}
-
-export async function saveReference(
-  taskId: string,
-  payload: {
-    search_result_id: string;
-    reference_level: string;
-    selection_reason?: string;
-  },
-) {
-  const response = await fetch(`${API_BASE}/tasks/${taskId}/references`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw new Error("保存对比文件失败");
-  }
-  return response.json();
-}
-
-export async function removeReference(taskId: string, searchResultId: string) {
-  const response = await fetch(`${API_BASE}/tasks/${taskId}/references/${searchResultId}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) {
-    throw new Error("移除对比文件失败");
-  }
-  return response.json();
+  return response.json() as Promise<TaskDetail["search_config"]>;
 }
 
 export async function analyzeTask(taskId: string) {
@@ -373,9 +327,9 @@ export async function analyzeTask(taskId: string) {
     method: "POST",
   });
   if (!response.ok) {
-    throw new Error("执行三性分析失败");
+    throw new Error(await readErrorMessage(response, "执行对比分析失败"));
   }
-  return response.json();
+  return response.json() as Promise<TaskDetail["analysis"]>;
 }
 
 export async function generateReport(taskId: string) {
@@ -383,21 +337,19 @@ export async function generateReport(taskId: string) {
     method: "POST",
   });
   if (!response.ok) {
-    throw new Error("生成报告失败");
+    throw new Error(await readErrorMessage(response, "生成报告失败"));
   }
-  return response.json();
+  return response.json() as Promise<TaskDetail["report"]>;
 }
 
 export async function exportReport(taskId: string, format: "md" | "txt" | "docx" | "pdf") {
   const response = await fetch(`${API_BASE}/tasks/${taskId}/report/export?format=${format}`);
   if (!response.ok) {
-    throw new Error("导出报告失败");
+    throw new Error(await readErrorMessage(response, "导出报告失败"));
   }
   const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `report.${format}`;
-  link.click();
-  URL.revokeObjectURL(url);
+  const disposition = response.headers.get("Content-Disposition");
+  const matched = disposition?.match(/filename="?([^"]+)"?/i);
+  const filename = matched?.[1] ?? `report.${format}`;
+  return { blob, filename };
 }

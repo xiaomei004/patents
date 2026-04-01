@@ -52,6 +52,7 @@ def _normalize_search_item(item: dict[str, Any]) -> dict[str, Any]:
 
 def _search_with_mock(task: dict) -> list[dict]:
     keywords = task.get("search_config", {}).get("keywords", [])
+    primary_keyword = keywords[0] if keywords else "专利分析"
     base_titles = [
         "一种专利检索分析系统及方法",
         "面向技术交底的智能解析方法",
@@ -65,7 +66,7 @@ def _search_with_mock(task: dict) -> list[dict]:
                 "title": title,
                 "publication_no": f"CN2026{index:04d}A",
                 "applicant": "示例申请人",
-                "abstract": f"该文献涉及{keywords[0] if keywords else '专利分析'}相关方案，用于模拟检索结果。",
+                "abstract": f"该文献涉及与“{primary_keyword}”相关的技术方案，用于模拟检索结果。",
                 "similarity_score": round(0.88 - index * 0.1, 2),
                 "matched_innovations": keywords[:2],
             }
