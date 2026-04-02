@@ -114,6 +114,7 @@ export type TaskDetail = {
   report?: {
     report_title: string;
     report_markdown: string;
+    excel_tsv: string;
     version: number;
   } | null;
 };
@@ -208,6 +209,7 @@ function normalizeTaskDetail(raw: any): TaskDetail {
       ? {
           report_title: toStringValue(raw.report.report_title),
           report_markdown: toStringValue(raw.report.report_markdown),
+          excel_tsv: toStringValue(raw.report.excel_tsv),
           version: Number(raw.report.version ?? 1) || 1,
         }
       : null,
@@ -342,7 +344,7 @@ export async function generateReport(taskId: string) {
   return response.json() as Promise<TaskDetail["report"]>;
 }
 
-export async function exportReport(taskId: string, format: "md" | "txt" | "docx" | "pdf") {
+export async function exportReport(taskId: string, format: "xls") {
   const response = await fetch(`${API_BASE}/tasks/${taskId}/report/export?format=${format}`);
   if (!response.ok) {
     throw new Error(await readErrorMessage(response, "导出报告失败"));

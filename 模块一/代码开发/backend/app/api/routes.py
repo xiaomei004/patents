@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+﻿from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -81,7 +81,7 @@ async def upload_document(
     try:
         text, file_type = document_parser.extract_document_text(file.filename, content)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"文档解析失败: {exc}") from exc
+        raise HTTPException(status_code=400, detail=f"鏂囨。瑙ｆ瀽澶辫触: {exc}") from exc
 
     document = store.add_document(db, task_id, file.filename, text, file_type, document_role=document_role)
     return {"document_id": document["id"], "parse_status": "success"}
@@ -106,7 +106,7 @@ async def upload_documents_batch(
         try:
             text, file_type = document_parser.extract_document_text(file.filename, content)
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"文档解析失败: {exc}") from exc
+            raise HTTPException(status_code=400, detail=f"鏂囨。瑙ｆ瀽澶辫触: {exc}") from exc
         document = store.add_document(
             db,
             task_id,
@@ -228,7 +228,7 @@ def generate_report(task_id: str, db: Session = Depends(get_db)) -> ReportRespon
 @router.get("/module1/tasks/{task_id}/report/export")
 def export_report(
     task_id: str,
-    format: str = Query(default="md", pattern="^(md|txt|docx|pdf)$"),
+    format: str = Query(default="xls", pattern="^(xls)$"),
     db: Session = Depends(get_db),
 ) -> Response:
     task = store.get_task(db, task_id)
@@ -238,13 +238,12 @@ def export_report(
     if not report:
         raise HTTPException(status_code=400, detail="Report required first")
 
-    content, media_type, extension = report_exporter.export_report_content(
-        report["report_markdown"], format
-    )
-    filename = f"{task['invention_title']}-专利性分析报告.{extension}"
+    content, media_type, extension = report_exporter.export_report_content(report, format)
+    filename = f"patent-comparison-{task_id}.{extension}"
 
     return Response(
         content=content,
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+

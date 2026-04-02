@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 
@@ -105,6 +105,133 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
       .split("\n")
       .map((item) => item.trim())
       .filter(Boolean);
+  }
+
+  function renderTextBlocks(value: string, emptyText = "暂无内容。") {
+    const blocks = value
+      .split(/\n{2,}/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    if (blocks.length === 0) {
+      return <p className="muted">{emptyText}</p>;
+    }
+
+    return blocks.map((block, index) => (
+      <p key={`${block.slice(0, 24)}-${index}`} style={{ whiteSpace: "pre-wrap", margin: 0 }}>
+        {block}
+      </p>
+    ));
+  }
+
+  function renderMarkdownPreview(value: string) {
+    const lines = value.split("\n");
+    return (
+      <div
+        style={{
+          background: "#f8fafc",
+          borderRadius: 12,
+          padding: 12,
+          border: "1px solid #e5e7eb",
+          maxHeight: 420,
+          overflow: "auto",
+        }}
+      >
+        {lines.map((line, index) => {
+          const trimmed = line.trim();
+          if (!trimmed) {
+            return <div key={`blank-${index}`} style={{ height: 10 }} />;
+          }
+          if (trimmed.startsWith("# ")) {
+            return (
+              <h3 key={index} style={{ margin: "0 0 8px", fontSize: 18 }}>
+                {trimmed.replace(/^#\s+/, "")}
+              </h3>
+            );
+          }
+          if (trimmed.startsWith("## ")) {
+            return (
+              <h4 key={index} style={{ margin: "8px 0 6px", fontSize: 16 }}>
+                {trimmed.replace(/^##\s+/, "")}
+              </h4>
+            );
+          }
+          if (trimmed.startsWith("### ")) {
+            return (
+              <strong key={index} style={{ display: "block", marginTop: 6 }}>
+                {trimmed.replace(/^###\s+/, "")}
+              </strong>
+            );
+          }
+          if (trimmed.startsWith("|")) {
+            return (
+              <pre key={index} style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 12, background: "transparent" }}>
+                {line}
+              </pre>
+            );
+          }
+          return (
+            <p key={index} style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>
+              {line}
+            </p>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderStatusBadge(value: string, kind: "result" | "risk" = "result") {
+    const normalized = value.trim().toLowerCase();
+
+    let label = value || "暂无内容";
+    let background = "#e5e7eb";
+    let color = "#374151";
+
+    if (kind === "result") {
+      if (normalized === "pass") {
+        label = "通过";
+        background = "#dcfce7";
+        color = "#166534";
+      } else if (normalized === "risk") {
+        label = "有风险";
+        background = "#fee2e2";
+        color = "#991b1b";
+      }
+    }
+
+    if (kind === "risk") {
+      if (normalized === "high") {
+        label = "高";
+        background = "#fee2e2";
+        color = "#991b1b";
+      } else if (normalized === "medium") {
+        label = "中";
+        background = "#fef3c7";
+        color = "#92400e";
+      } else if (normalized === "low") {
+        label = "低";
+        background = "#dcfce7";
+        color = "#166534";
+      }
+    }
+
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          padding: "2px 10px",
+          borderRadius: 999,
+          background,
+          color,
+          fontSize: 12,
+          fontWeight: 700,
+          width: "fit-content",
+        }}
+      >
+        {label}
+      </span>
+    );
   }
 
   function removeLine(value: string, target: string) {
@@ -353,7 +480,7 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
     }
   }
 
-  async function handleExport(format: "md" | "txt" | "docx" | "pdf") {
+  async function handleExport(format: "xls") {
     try {
       setLoading(`export-${format}`);
       setError("");
@@ -519,16 +646,16 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
           <div className="stack">
             <div className="card stack" style={{ padding: 16 }}>
               <strong>1. 技术领域与技术问题对比</strong>
-              <p>{task.analysis.technical_field_comparison || "暂无内容。"}</p>
-              <p>{task.analysis.technical_problem_comparison || "暂无内容。"}</p>
+              {renderTextBlocks(task.analysis.technical_field_comparison)}
+              {renderTextBlocks(task.analysis.technical_problem_comparison)}
             </div>
             <div className="card stack" style={{ padding: 16 }}>
               <strong>2. 技术方案整体对比</strong>
-              <p>{task.analysis.technical_solution_comparison || "暂无内容。"}</p>
+              {renderTextBlocks(task.analysis.technical_solution_comparison)}
             </div>
             <div className="card stack" style={{ padding: 16 }}>
               <strong>3. 创新点与技术特征对比</strong>
-              <p>{task.analysis.innovation_feature_comparison || "暂无内容。"}</p>
+              {renderTextBlocks(task.analysis.innovation_feature_comparison)}
               <strong>区别技术特征</strong>
               {task.analysis.distinguishing_features.length > 0 ? (
                 <ul>{task.analysis.distinguishing_features.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -536,33 +663,45 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
                 <p className="muted">暂无内容。</p>
               )}
               <strong>最接近的现有技术</strong>
-              <p>{task.analysis.closest_prior_art || "暂无内容。"}</p>
+              {renderTextBlocks(task.analysis.closest_prior_art)}
               <strong>技术启示判断</strong>
-              <p>{task.analysis.technical_teaching_judgment || "暂无内容。"}</p>
+              {renderTextBlocks(task.analysis.technical_teaching_judgment)}
             </div>
             <div className="grid grid-3">
               <div className="card stack" style={{ padding: 16 }}>
                 <strong>4. 新颖性</strong>
-                <p>结论：{task.analysis.novelty_result || "暂无内容。"}</p>
+                <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                  <span>结论：</span>
+                  {renderStatusBadge(task.analysis.novelty_result || "")}
+                </div>
                 <p>{task.analysis.novelty_reason || "暂无内容。"}</p>
                 <p className="muted">判断依据：{task.analysis.novelty_rule_basis || "暂无内容。"}</p>
               </div>
               <div className="card stack" style={{ padding: 16 }}>
                 <strong>5. 创造性</strong>
-                <p>结论：{task.analysis.inventiveness_result || "暂无内容。"}</p>
+                <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                  <span>结论：</span>
+                  {renderStatusBadge(task.analysis.inventiveness_result || "")}
+                </div>
                 <p>{task.analysis.inventiveness_reason || "暂无内容。"}</p>
                 <p className="muted">判断依据：{task.analysis.inventiveness_rule_basis || "暂无内容。"}</p>
               </div>
               <div className="card stack" style={{ padding: 16 }}>
                 <strong>6. 实用性</strong>
-                <p>结论：{task.analysis.practicality_result || "暂无内容。"}</p>
+                <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                  <span>结论：</span>
+                  {renderStatusBadge(task.analysis.practicality_result || "")}
+                </div>
                 <p>{task.analysis.practicality_reason || "暂无内容。"}</p>
                 <p className="muted">判断依据：{task.analysis.practicality_rule_basis || "暂无内容。"}</p>
               </div>
             </div>
             <div className="card stack" style={{ padding: 16 }}>
               <strong>7. 综合建议</strong>
-              <p>整体风险等级：{task.analysis.overall_risk_level || "暂无内容。"}</p>
+              <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                <span>整体风险等级：</span>
+                {renderStatusBadge(task.analysis.overall_risk_level || "", "risk")}
+              </div>
               <p>申请建议：{task.analysis.application_recommendation || "暂无内容。"}</p>
               <p>策略建议：{task.analysis.strategy_suggestion || "暂无内容。"}</p>
             </div>
@@ -578,36 +717,15 @@ export function TaskWorkspace({ initialTask }: TaskWorkspaceProps) {
           <button className="button" type="button" onClick={handleGenerateReport} disabled={!task.analysis || loading === "report"}>
             {loading === "report" ? "生成中..." : "生成《专利性分析报告》"}
           </button>
-          <button className="button secondary" type="button" onClick={() => handleExport("md")} disabled={!task.report || loading === "export-md"}>
-            导出 Markdown
-          </button>
-          <button className="button secondary" type="button" onClick={() => handleExport("txt")} disabled={!task.report || loading === "export-txt"}>
-            导出 TXT
-          </button>
-          <button className="button secondary" type="button" onClick={() => handleExport("docx")} disabled={!task.report || loading === "export-docx"}>
-            导出 DOCX
-          </button>
-          <button className="button secondary" type="button" onClick={() => handleExport("pdf")} disabled={!task.report || loading === "export-pdf"}>
-            导出 PDF
+          <button className="button secondary" type="button" onClick={() => handleExport("xls")} disabled={!task.report || loading === "export-xls"}>
+            {loading === "export-xls" ? "导出中..." : "导出 Excel 表格"}
           </button>
         </div>
         {task.report ? (
           <div className="card stack" style={{ padding: 16 }}>
             <strong>{task.report.report_title}</strong>
-            <pre
-              style={{
-                whiteSpace: "pre-wrap",
-                background: "#f8fafc",
-                borderRadius: 12,
-                padding: 12,
-                border: "1px solid #e5e7eb",
-                maxHeight: 420,
-                overflow: "auto",
-                margin: 0,
-              }}
-            >
-              {task.report.report_markdown}
-            </pre>
+            <p className="muted">报告预览如下，Excel 表格将通过“导出 Excel 表格”按钮下载。</p>
+            {renderMarkdownPreview(task.report.report_markdown)}
           </div>
         ) : (
           <p className="muted">尚未生成报告。</p>

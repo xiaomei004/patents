@@ -98,6 +98,7 @@ class AnalysisResponse(BaseModel):
 class ReportResponse(BaseModel):
     report_title: str
     report_markdown: str
+    excel_tsv: str = ""
     version: int
 
 
